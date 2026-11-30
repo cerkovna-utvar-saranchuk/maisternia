@@ -1729,7 +1729,7 @@ function detailHtml(){
     +'<label class="fld" style="margin-top:18px"><span>Нотатки</span><textarea id="o-notes" data-f="notes" rows="2">'+esc(o.notes)+'</textarea></label>'
     +(o.plan?'<button class="btn" style="margin-top:20px" data-act="to-order">Перетворити на замовлення</button>':"")
     +delBlock())
-  +pane("p",section(o,"mat","Що замовити",matHint(o))+'<button class="btn" style="width:100%;margin:-2px 0 14px" data-act="el-go">+ Литі елементи з довідника</button>'+section(o,"part","Деталі виробу","галочка: зроблено"))
+  +pane("p",section(o,"mat","Що замовити",matHint(o))+'<button class="btn" style="width:100%;margin:-2px 0 14px" data-act="el-go">+ Литі елементи з довідника</button>'+ordNeedSection(o)+section(o,"part","Деталі виробу","галочка: зроблено"))
   +pane("r",metalHtml(o)+logSection(o))
   +pane("t",tcHtml(o))
   +pane("h",timeOrderHtml(o))
@@ -2053,12 +2053,12 @@ function needHtml(q,h,z,u,id){var st=needSt(q,h,z,u);return st.t?'<div class="nt
 function matTrack(i){if(i.kind!=="mat"||resKey(i.name))return null;var q=num(i.qty);return q!==null&&q>0?q:null}
 function matLack(i){var q=matTrack(i);if(q===null)return 0;var h=num(i.have)||0;return Math.max(0,Math.round((q-h)*100)/100)}
 function matStat(i){return matTrack(i)===null?"":needHtml(i.qty,i.have,i.done,i.unit?String(i.unit):"")}
-function ordNeeds(){
+function ordNeeds(only){
   var map={},out=[];
   function put(k,o,lack,tok,base){
     var g=map[k];if(!g){g=map[k]=base;g.q=0;g.o=[];g.tok=[];out.push(g)}
-    g.q=Math.round((g.q+lack)*100)/100;g.tok.push(tok);var n=o.name||"Без назви";if(g.o.indexOf(n)<0)g.o.push(n)}
-  S.orders.forEach(function(o){if(o.plan||!stActive(o))return;
+    g.q=Math.round((g.q+lack)*100)/100;g.tok.push(tok);var n=o.name||"Без назви";if(g.o.indexOf(n)<0)g.o.push(n);g.by=g.by||[];var b=null;g.by.forEach(function(x){if(x.id===o.id)b=x});if(!b){b={id:o.id,n:n,q:0};g.by.push(b)}b.q=Math.round((b.q+lack)*100)/100}
+  S.orders.forEach(function(o){if(o.plan||!stActive(o)||(only&&o.id!==only))return;
     o.items.forEach(function(i){var l=matLack(i);if(!l||i.done)return;
       put("m|"+[String(i.name).trim().toLowerCase(),String(i.note||"").trim().toLowerCase(),String(i.unit||"").trim().toLowerCase()].join("|"),o,l,"m:"+i.id,{name:i.name,note:i.note||"",unit:i.unit||""})});
     var t=o.tc;if(!t)return;
@@ -2068,9 +2068,19 @@ function ordNeeds(){
     (t.els||[]).forEach(function(e){var q=num(e.q);if(!(q>0)||e.z)return;var l=Math.max(0,Math.round((q-(num(e.h)||0))*100)/100);if(!l)return;
       put("e|"+e.a,o,l,"e:"+o.id+":"+e.a,{name:e.a,note:"литий елемент",unit:"шт",kind:"cast",art:e.a})})});
   return out}
-function ordNeedRow(g){
+function ordNeedRow(g,solo){
   var c=g.art?catFind(g.art):null;
-  return '<tr><td>'+(c?'<div style="display:flex;gap:8px;align-items:center"><img class="cimg" src="'+catSrc(c)+'" alt="" style="width:40px;height:40px"><div>':'<div>')+'<div class="nm">'+esc(g.name)+(g.note?' <span class="nt" style="display:inline">· '+esc(g.note)+'</span>':"")+'</div><div class="nt">для: '+g.o.map(esc).join(", ")+'</div>'+(c?'</div></div>':'</div>')+'</td><td class="q">'+g.q+(g.unit?" "+esc(g.unit):"")+'</td><td class="x"><button class="lnk" data-act="need-done" data-ids="'+esc(g.tok.join(","))+'">Замовлено</button></td></tr>'}
+  return '<tr><td>'+(c?'<div style="display:flex;gap:8px;align-items:center"><img class="cimg" src="'+catSrc(c)+'" alt="" style="width:40px;height:40px"><div>':'<div>')+'<div class="nm">'+esc(g.name)+(g.note?' <span class="nt" style="display:inline">· '+esc(g.note)+'</span>':"")+'</div>'+(solo?'':'<div class="nt">для: '+(g.by&&g.by.length>1?g.by.map(function(b){return esc(b.n)+' — '+b.q}).join(" · "):g.o.map(esc).join(", "))+'</div>')+(c?'</div></div>':'</div>')+'</td><td class="q">'+g.q+(g.unit?" "+esc(g.unit):"")+'</td><td class="x"><button class="lnk" data-act="need-done" data-ids="'+esc(g.tok.join(","))+'">Замовлено</button></td></tr>'}
+var needF="";
+function needChips(){
+  var os=[];S.orders.forEach(function(o){if(!o.plan&&stActive(o)&&ordNeeds(o.id).length)os.push(o)});
+  if(needF&&!os.some(function(o){return o.id===needF}))needF="";
+  if(os.length<2)return"";
+  return '<div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 10px"><button class="lnk" style="'+(needF?"":"font-weight:700;text-decoration:underline")+'" data-act="need-f" data-id="">Усі</button>'+os.map(function(o){return '<button class="lnk" style="'+(needF===o.id?"font-weight:700;text-decoration:underline":"")+'" data-act="need-f" data-id="'+o.id+'">'+esc(o.name||"Без назви")+'</button>'}).join("")+'</div>'}
+function ordNeedSection(o){
+  var g=o.plan?[]:ordNeeds(o.id);if(!g.length)return"";
+  var rows=g.map(function(x){return ordNeedRow(x,true)}).join("");
+  return '<section class="sec inv"><div class="inv-tag">// REQUISITION · ЦЕ ЗАМОВЛЕННЯ</div><div class="sh"><h2>Список закупівлі</h2><span class="pill warn">'+g.length+'</span></div><div class="tw"><table><thead><tr><th>Назва</th><th class="r">К-сть</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'}
 function needClose(tok,v){
   var p=tok.split(":");
   if(p[0]==="m"){S.orders.forEach(function(o){var it=findIn(o.items,p[1]);if(it)it.done=v});return}
@@ -2079,12 +2089,12 @@ function needClose(tok,v){
   else if(p[0]==="e"){(o.tc.els||[]).forEach(function(e){if(e.a===p.slice(2).join(":"))e.z=v})}}
 function stockSection(need){
   var rows="",n=0,kind=need?"need":"have";
-  S.stock.forEach(function(i){if(!!i.need!==need)return;n++;rows+=(edit&&edit.k==="stock"&&edit.id===i.id)?editRow(i,false,3):stockRow(i)});
-  if(need)S.res.forEach(function(r){if(isLow(r)){n++;rows+=lowRow(r)}});
-  if(need)ordNeeds().forEach(function(g){n++;rows+=ordNeedRow(g)});
+  S.stock.forEach(function(i){if(!!i.need!==need||(need&&needF))return;n++;rows+=(edit&&edit.k==="stock"&&edit.id===i.id)?editRow(i,false,3):stockRow(i)});
+  if(need&&!needF)S.res.forEach(function(r){if(isLow(r)){n++;rows+=lowRow(r)}});
+  if(need)ordNeeds(needF||null).forEach(function(g){n++;rows+=ordNeedRow(g)});
   if(!n&&adding!==kind)rows='<tr><td colspan="3" class="empty">'+(need?"Нічого не треба купувати":"Склад порожній")+'</td></tr>';
   if(adding===kind)rows+='<tr class="editing"><td colspan="3">'+addForm(kind)+'</td></tr>';
-  return '<section class="sec inv"><div class="inv-tag">// '+(need?"REQUISITION LIST":"STOCK ON HAND")+'</div><div class="sh"><h2>'+(need?"Список закупівлі":"Є в наявності")+'</h2>'+(need&&n?'<span class="pill warn">'+n+'</span>':"")+'</div><div class="tw"><table><thead><tr><th>Назва</th><th class="r">К-сть</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'
+  return '<section class="sec inv"><div class="inv-tag">// '+(need?"REQUISITION LIST":"STOCK ON HAND")+'</div><div class="sh"><h2>'+(need?"Список закупівлі":"Є в наявності")+'</h2>'+(need&&n?'<span class="pill warn">'+n+'</span>':"")+'</div>'+(need?needChips():"")+'<div class="tw"><table><thead><tr><th>Назва</th><th class="r">К-сть</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'
     +(adding===kind?"":'<button class="addb" data-act="add" data-kind="'+kind+'">+ Додати</button>')+'</section>'}
 function stockHead(sub){
   return '<header class="top invh"><div class="of-sys"><span class="of-id"><i class="sb-dot on"></i>SARANCHUK OS / INVENTORY</span><span>RES: '+S.res.length+' · ITEMS: '+S.stock.length+'</span></div><h1>Склад</h1><p class="sub">'+sub+'</p></header>'}
@@ -2677,6 +2687,7 @@ function act(a,d){
     case "m-settle":mSettle(true);break;
     case "m-reopen":mSettle(false);break;
     case "otab":setOtab(d.t);break;
+    case "need-f":needF=d.id||"";render();break;
     case "el-go":if(cur){otab="t";otabFor=cur;tcPick=true;edit=null;adding=null;render();var pk=document.querySelector(".cpk");if(pk)pk.scrollIntoView({block:"start"});else scrollTo(0,0)}break;
     case "mown":var mo=ord();if(mo){mo.mown=d.v;syncMetal(mo);render()}break;
     case "save-now":saveNow();break;
