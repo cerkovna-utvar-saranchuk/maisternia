@@ -545,11 +545,11 @@ function addForm(kind){
   +'<button class="btn" data-act="add-save" data-kind="'+kind+'">Додати</button><button class="btn ghost" data-act="cancel">Закрити</button></div>'}
 
 /* статуси замовлень і терміни */
-var ST=[{k:"sketch",n:"Ескіз",c:"mu"},{k:"agree",n:"Узгодження",c:"warn"},{k:"work",n:"У роботі",c:"ac"},{k:"ready",n:"Готово",c:"ok"},{k:"given",n:"Видано",c:"mu"}];
+var ST=[{k:"sketch",n:"Ескіз",c:"mu"},{k:"agree",n:"Узгодження",c:"warn"},{k:"work",n:"У роботі",c:"ac"},{k:"ready",n:"Готово",c:"ok"},{k:"given",n:"Видано",c:"mu"},{k:"cancel",n:"Скасовано",c:"bad"}];
 function stOf(o){return o.status||"work"}
 function stInfo(o){var k=stOf(o);for(var i=0;i<ST.length;i++)if(ST[i].k===k)return ST[i];return ST[2]}
-function stActive(o){var k=stOf(o);return k!=="ready"&&k!=="given"}
-function stRank(o){var k=stOf(o);return k==="given"?2:k==="ready"?1:0}
+function stActive(o){var k=stOf(o);return k!=="ready"&&k!=="given"&&k!=="cancel"}
+function stRank(o){var k=stOf(o);return k==="cancel"?3:k==="given"?2:k==="ready"?1:0}
 function sortOrders(arr){
   return arr.slice().sort(function(a,b){
     var ra=stRank(a),rb=stRank(b);if(ra!==rb)return ra-rb;
@@ -708,7 +708,7 @@ function homeInfo(){
   var near=null,over=0,debt={};
   S.orders.forEach(function(o){if(o.plan)return;var k=stOf(o);
     if(stActive(o)){var d=daysLeft(o.due);if(d!==null){if(d<0)over++;else if(near===null||d<near)near=d}}
-    if(k!=="given"){var pr=num(o.price),bal=pr>0?r2(pr-(num(o.adv)||0)):0;if(bal>0){var c=o.cur||"₴";debt[c]=r2((debt[c]||0)+bal)}}});
+    if(k!=="given"&&k!=="cancel"){var pr=num(o.price),bal=pr>0?r2(pr-(num(o.adv)||0)):0;if(bal>0){var c=o.cur||"₴";debt[c]=r2((debt[c]||0)+bal)}}});
   var h="",dt=toEur(debt);
   if(near!==null)h+='<span>Найближчий термін <b>'+(near===0?"сьогодні":near===1?"завтра":near+" дн.")+'</b></span>';
   if(dt.eur>0)h+='<span>Очікує оплати <b>≈ '+Math.round(dt.eur*fxUah()).toLocaleString("uk-UA")+' ₴</b></span>';
@@ -781,6 +781,56 @@ function calcPull(){
   var o=ord(),id=val("calc-pick");if(!o)return;var h=(S.calc&&S.calc.hlist)||[],it=null;h.forEach(function(x){if(x.id===id)it=x});if(!it)return;
   var cost=it.floor;try{var st=Object.assign({},CALC.DEFAULTS,S.calc.settings||{}),r=CALC.compute(st,it.order||{});if(it.order&&it.order.who!=="master"&&isFinite(r.labor))cost=it.floor-r.labor}catch(e){}
   o.price=String(it.price);o.cost=String(Math.round(cost));o.cur="₴";save();render();toast("Підставлено з розрахунку: ціна й витрати (без твоєї праці)",false)}
+/* шаблони замовлень: параметри без клієнта, дат, фото й списань; і передача в калькулятор */
+function tplArr(){if(!Array.isArray(S.tpl))S.tpl=[];return S.tpl}
+var TPL_F=["name","kind","wt","dstone","dwood","dbox","dicon","dother","price","cost","cur","wish","notes","mf","mg","mown"];
+function jcl(x){return JSON.parse(JSON.stringify(x))}
+function tplFrom(o){
+  var d={};TPL_F.forEach(function(f){if(o[f]!==undefined&&o[f]!==null&&String(o[f])!=="")d[f]=o[f]});
+  d.items=(o.items||[]).map(function(i){var c=jcl(i);c.done=false;return c});
+  if(o.kind==="restore")d.rest=(o.rest||[]).map(function(r){return {name:r.name||"",desc:r.desc||"",price:r.price||""}});
+  if(o.tc){var t=jcl(o.tc);["no","issued","dstart","dend","st","ck","photo"].forEach(function(k){delete t[k]});d.tc=t}
+  var m=tlOrd(o.id);if(m>0)d.hrs=String(Math.round(m/6)/10);
+  return d}
+function tplSave(o){
+  var nm=String(o.name||"").trim()||"Без назви",ex=null;
+  tplArr().forEach(function(t){if(t.n.toLowerCase()===nm.toLowerCase())ex=t});
+  if(ex){ex.d=tplFrom(o);ex.ts=Date.now()}else tplArr().unshift({id:uid(),n:nm,ts:Date.now(),d:tplFrom(o)});
+  save();render();toast(ex?"Шаблон «"+nm+"» оновлено":"Збережено як шаблон «"+nm+"»",false)}
+function tplNew(id){
+  var t=findIn(tplArr(),id);if(!t)return;var d=jcl(t.d);newPick=false;
+  var o={id:uid(),name:d.name||t.n,due:"",notes:"",items:[],plan:false,t0:Date.now(),status:"sketch"};
+  /* вагу срібла (mg) не переносимо: інакше його одразу спише зі складу */
+  TPL_F.forEach(function(f){if(f!=="name"&&f!=="mg"&&d[f]!==undefined)o[f]=d[f]});
+  o.items=(d.items||[]).map(function(i){i.id=uid();i.done=false;return i});
+  if(d.rest)o.rest=d.rest.map(function(r){return {id:uid(),name:r.name,desc:r.desc,price:r.price,done:false}});
+  if(o.kind==="restore"&&!(o.rest&&o.rest.length))o.rest=[{id:uid(),name:"",desc:"",price:"",done:false}];
+  if(d.tc)o.tc=d.tc;
+  S.orders.unshift(o);save();
+  cur=o.id;edit=null;adding=null;confirmDel=false;render();scrollTo(0,0);toast("Нове замовлення з шаблону «"+t.n+"». Внесіть замовника й термін",false)}
+function catWt(a){var c=catFind(a);if(!c||!c.w)return 0;var n=num(c.w);return n||0}
+function calcData(src,oid){
+  var cw=0;((src.tc&&src.tc.els)||[]).forEach(function(z){cw+=catWt(z.a)*(+z.q||0)});cw=r2(cw);
+  var mg=num(src.mg),wt=num(src.wt),hand=0;
+  if(mg!==null&&mg>0)hand=mg;else if(wt!==null&&wt>0)hand=Math.max(0,r2(wt-cw));
+  var hrs="";if(oid){var m=tlOrd(oid);if(m>0)hrs=String(Math.round(m/6)/10)}
+  if(!hrs&&src.hrs)hrs=String(src.hrs);
+  if(!hrs&&src.tc&&num(src.tc.hrs))hrs=String(num(src.tc.hrs));
+  function s(v){var n=num(v);return n!==null&&n>0?String(n):""}
+  return {name:src.name||"",who:"me",metal:src.mown==="client"?"client":"own",complexity:"1",handW:hand?String(hand):"",castW:cw?String(cw):"",hours:hrs,
+    stones:s(src.dstone),wood:s(src.dwood),pack:s(src.dbox),icon:s(src.dicon),other:s(src.dother),price:(src.cur||"₴")==="₴"?s(src.price):"",gift:false,budget:"",photo:""}}
+function calcSend(src,oid){
+  if(!S.calc||typeof S.calc!=="object"||Array.isArray(S.calc))S.calc={};
+  var o=calcData(src,oid);S.calc.order=o;save();
+  var miss=[];if(!o.handW&&!o.castW)miss.push("вага");if(!o.hours)miss.push("години");
+  act("tab",{tab:"c"});
+  toast("Передано в калькулятор"+(miss.length?". Допишіть: "+miss.join(", "):""),false)}
+function tplBlock(o){
+  var has=tplArr().some(function(t){return t.n.toLowerCase()===String(o.name||"").trim().toLowerCase()});
+  return '<section class="sec" style="margin-top:18px"><div class="sh"><h2>Шаблон і калькулятор</h2><span class="hint">без замовника й дат</span></div><div class="ef"><button class="btn ghost" data-act="tpl-save">'+(has?"Оновити шаблон":"Зберегти як шаблон")+'</button><button class="btn ghost" data-act="tpl-calc">У калькулятор</button></div><div class="mu sm" style="margin-top:6px">Шаблон: позиції, техкарта, вага, камені, дерево, ціна. Нове замовлення з нього — кнопка «+ Замовлення». Калькулятор: вага ручної роботи й литва, години, камені, дерево, ікона, скринька.</div></section>'}
+function tplPickHtml(){
+  var L=tplArr();if(!L.length)return"";
+  return '<span style="margin-top:12px">Або з шаблону:</span>'+L.map(function(t){return '<div class="row2" style="display:flex;gap:6px;margin-bottom:6px"><button class="btn" style="flex:1" data-act="tpl-new" data-id="'+t.id+'">'+esc(t.n)+'</button><button class="btn ghost" data-act="tpl-tcalc" data-id="'+t.id+'" aria-label="У калькулятор">₴</button><button class="btn ghost" data-act="tpl-del" data-id="'+t.id+'" aria-label="Видалити шаблон">×</button></div>'}).join("")}
 function moneyLine(o){
   var pr=num(o.price),ad=num(o.adv)||0,c=esc(o.cur||"₴");
   if(pr===null||pr<=0)return ad>0?'<span>Аванс '+r2(ad)+' '+c+'</span>':'<span>Ціну ще не вказано</span>';
@@ -1728,7 +1778,7 @@ function detailHtml(){
   +oTabsHtml(o)
   +pane("d",(o.plan?"":kindHtml(o))+(o.kind==="restore"&&!o.plan?restHtml(o):"")+clientSection(o)
     +'<label class="fld" style="margin-top:18px"><span>Нотатки</span><textarea id="o-notes" data-f="notes" rows="2">'+esc(o.notes)+'</textarea></label>'
-    +(o.plan?'<button class="btn" style="margin-top:20px" data-act="to-order">Перетворити на замовлення</button>':"")
+    +(o.plan?'<button class="btn" style="margin-top:20px" data-act="to-order">Перетворити на замовлення</button>':tplBlock(o))
     +delBlock())
   +pane("p",section(o,"mat","Що замовити",matHint(o))+'<button class="btn" style="width:100%;margin:-2px 0 14px" data-act="el-go">+ Литі елементи з довідника</button>'+ordNeedSection(o)+section(o,"part","Деталі виробу","галочка: зроблено"))
   +pane("r",metalHtml(o)+logSection(o))
@@ -2634,7 +2684,7 @@ function addSave(kind){
   else{b.need=(kind==="need");S.stock.push(b)}
   save();render();foc("a-name")}
 var newPick=false,restArm=null;
-function pickHtml(){return '<div class="npick"><span>Що за замовлення?</span><div class="ef"><button class="btn" data-act="new-k" data-k="make">Виготовлення</button><button class="btn" data-act="new-k" data-k="restore">Реставрація</button><button class="btn ghost full" data-act="new-cancel">Скасувати</button></div></div>'}
+function pickHtml(){return '<div class="npick"><span>Що за замовлення?</span><div class="ef"><button class="btn" data-act="new-k" data-k="make">Виготовлення</button><button class="btn" data-act="new-k" data-k="restore">Реставрація</button><button class="btn ghost full" data-act="new-cancel">Скасувати</button></div>'+tplPickHtml()+'</div>'}
 function newO(kind){
   newPick=false;
   var o={id:uid(),name:"",due:"",notes:"",items:[],plan:tab==="p",t0:Date.now()};if(!o.plan)o.status="sketch";
@@ -2719,7 +2769,7 @@ function act(a,d){
     case "rub-del":var rid0=ideaRub;S.rubrics=S.rubrics.filter(function(r){return r.id!==rid0});S.ideas.forEach(function(x){if(x.rid===rid0)x.rid=""});ideaRub="";rubEdit=false;save();render();toast("Рубрику видалено, ідеї лишилися в загальній папці",false);break;
     case "idea-plan":ideaPlan(d.id);break;
     case "to-order":var tp=ord();if(tp){tp.plan=false;tp.status="sketch";tab="o";save();render();toast("Проєкт перенесено в замовлення",false)}break;
-    case "log-add":logAdd();break;case "calc-pull":calcPull();break;case "qa-open":qaOpen=true;qaFiles=[];render();foc("qa-name");break;case "qa-cancel":qaOpen=false;qaFiles=[];render();break;case "qa-save":qaSave(false);break;case "qa-save-photo":qaSave(true);break;
+    case "log-add":logAdd();break;case "calc-pull":calcPull();break;case "tpl-save":var tso=ord();if(tso)tplSave(tso);break;case "tpl-calc":var tco=ord();if(tco)calcSend(tco,tco.id);break;case "tpl-new":tplNew(d.id);break;case "tpl-tcalc":var tt=findIn(tplArr(),d.id);if(tt)calcSend(tt.d,null);break;case "tpl-del":var td=findIn(tplArr(),d.id);if(td&&confirm("Видалити шаблон «"+td.n+"»?")){S.tpl=tplArr().filter(function(x){return x.id!==td.id});save();render();toast("Шаблон видалено",false)}break;case "qa-open":qaOpen=true;qaFiles=[];render();foc("qa-name");break;case "qa-cancel":qaOpen=false;qaFiles=[];render();break;case "qa-save":qaSave(false);break;case "qa-save-photo":qaSave(true);break;
     case "log-del":logDel(d.id);break;
     case "lb-open":lbId=d.id;lbRO=false;lbArmed=false;lbShow();break;
     case "lb-close":lbId=null;lbRO=false;lbArmed=false;lbShow();break;
@@ -2745,7 +2795,7 @@ function act(a,d){
     case "hf":homeF=d.f;render();break;
     case "qa-go":qaOpen=true;tab="a";cur=null;render();scrollTo(0,0);break;
     case "prog-auto":var po=ord();if(po){po.prog="";save();render()}break;
-    case "status":var so=ord();if(so){so.status=d.s;if(d.s==="ready"||d.s==="given"){if(!so.doneAt)so.doneAt=today()}else if(d.s==="sketch"||d.s==="agree"||d.s==="work")so.doneAt="";save();render()}break;
+    case "status":var so=ord();if(so){so.status=d.s;if(d.s==="ready"||d.s==="given"){if(!so.doneAt)so.doneAt=today()}else so.doneAt="";save();render();if(d.s==="cancel")toast("Скасовано. Параметри можна зберегти як шаблон — кнопка внизу «Досьє»",false)}break;
     case "sync-retry":if(cloud.uid){cloud.busy=false;pushNow()}else if(window.FB)showLogin(true);else{setSync("pending");location.reload()}break;
     case "login":doLogin();break;
     case "logout":if(window.FB)FB.logout();break;

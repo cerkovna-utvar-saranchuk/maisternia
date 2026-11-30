@@ -1,5 +1,5 @@
 /* Майстерня: кеш оболонки, щоб застосунок відкривався без інтернету. Дані (Firestore) кешує сам Firebase. */
-var V = "m1";
+var V = "m2";
 self.addEventListener("install", function () { self.skipWaiting(); });
 self.addEventListener("activate", function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
