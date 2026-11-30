@@ -1729,7 +1729,7 @@ function detailHtml(){
     +'<label class="fld" style="margin-top:18px"><span>Нотатки</span><textarea id="o-notes" data-f="notes" rows="2">'+esc(o.notes)+'</textarea></label>'
     +(o.plan?'<button class="btn" style="margin-top:20px" data-act="to-order">Перетворити на замовлення</button>':"")
     +delBlock())
-  +pane("p",section(o,"mat","Що замовити",matHint(o))+section(o,"part","Деталі виробу","галочка: зроблено"))
+  +pane("p",section(o,"mat","Що замовити",matHint(o))+'<button class="btn" style="width:100%;margin:-2px 0 14px" data-act="el-go">+ Литі елементи з довідника</button>'+section(o,"part","Деталі виробу","галочка: зроблено"))
   +pane("r",metalHtml(o)+logSection(o))
   +pane("t",tcHtml(o))
   +pane("h",timeOrderHtml(o))
@@ -2677,6 +2677,7 @@ function act(a,d){
     case "m-settle":mSettle(true);break;
     case "m-reopen":mSettle(false);break;
     case "otab":setOtab(d.t);break;
+    case "el-go":if(cur){otab="t";otabFor=cur;tcPick=true;edit=null;adding=null;render();var pk=document.querySelector(".cpk");if(pk)pk.scrollIntoView({block:"start"});else scrollTo(0,0)}break;
     case "mown":var mo=ord();if(mo){mo.mown=d.v;syncMetal(mo);render()}break;
     case "save-now":saveNow();break;
     case "hf":homeF=d.f;render();break;
