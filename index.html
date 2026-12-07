@@ -2914,6 +2914,9 @@ function kt(t){toast(t,false)}
 
 function fmt(n){return Math.round(n).toLocaleString("uk-UA").replace(/ /g," ")+" ₴"}
 function fmtEur(n){var e=num(settings.eur);return e>0?"≈ "+(Math.round(n/e*10)/10).toLocaleString("uk-UA")+" €":""}
+function eurN(n){var e=num(settings.eur);return e>0?Math.round(n/e):null}
+function eurS(n){var v=eurN(n);return v===null?"":"≈ "+v.toLocaleString("uk-UA")+" €"}
+function fm(n){var t=eurS(n);return fmt(n)+(t?" ("+t+")":"")}
 function fmtG(n){return (Math.round(n*100)/100).toLocaleString("uk-UA")+" г"}
 function pct(n){return (Math.round(n*1000)/10).toLocaleString("uk-UA")+" %"}
 function rowsHtml(rows){var h="";rows.forEach(function(r){if(r[1]===0&&!r[3])return;h+='<tr'+(r[2]?' class="tot"':'')+'><td>'+r[0]+'</td><td>'+(typeof r[1]==="number"?fmt(r[1]):r[1])+'</td></tr>';if(r[3])h+='<tr><td class="sub2" colspan="2">'+r[3]+'</td></tr>'});return h}
@@ -3118,9 +3121,9 @@ function summaryText(){
   L.push("Вага: "+fmtG(r.weight)+" (філігрань "+fmtG(num(order.handW))+", литво "+fmtG(num(order.castW))+")");
   if(elsArr().length)L.push("Литі елементи: "+elsArr().map(function(e){return e.a+" ×"+(num(e.q)||0)}).join(", "));
   L.push("");L.push("Калькуляція:");
-  buildBreakdown(r).forEach(function(x){if(x[1]===0&&!x[3])return;L.push((x[2]?"":"- ")+x[0]+": "+(typeof x[1]==="number"?fmt(x[1]):x[1])+(x[3]&&!x[2]?" ("+x[3]+")":""))});
-  L.push("");L.push("Рекомендована ціна: "+fmt(r.rec));if(r.gramPrice>0)L.push("Ціна за вагою: "+fmtG(r.weight)+" × "+fmt(num(settings.perGram))+" = "+fmt(r.gramPrice));L.push("Ціна для клієнта: "+fmt(r.price)+" "+fmtEur(r.price));
-  L.push((order.who==="master"?"Запас понад собівартість: ":"Понад ціль: ")+fmt(r.margin)+" ("+pct(r.marginPct)+")");L.push("Загальний заробіток компанії: "+fmt(r.earnTotal));return L.join("\n");
+  buildBreakdown(r).forEach(function(x){if(x[1]===0&&!x[3])return;L.push((x[2]?"":"- ")+x[0]+": "+(typeof x[1]==="number"?fm(x[1]):x[1])+(x[3]&&!x[2]?" ("+x[3]+")":""))});
+  L.push("");L.push("Рекомендована ціна: "+fm(r.rec));if(r.gramPrice>0)L.push("Ціна за вагою: "+fmtG(r.weight)+" × "+fm(num(settings.perGram))+" = "+fm(r.gramPrice));L.push("Ціна для клієнта: "+fm(r.price));
+  L.push((order.who==="master"?"Запас понад собівартість: ":"Понад ціль: ")+fm(r.margin)+" ("+pct(r.marginPct)+")");L.push("Загальний заробіток компанії: "+fm(r.earnTotal));return L.join("\n");
 }
 
 function copyText(t){
@@ -3150,18 +3153,18 @@ function makeCard(){
     x.strokeStyle="#3a3c2c";x.lineWidth=2;
     rows.forEach(function(rw){
       x.fillStyle="#dcd8c4";x.font="400 32px 'Arial Narrow',Arial,sans-serif";x.fillText(rw[0],P,y+34);
-      x.textAlign="right";x.font="400 32px 'Courier New',monospace";x.fillText(typeof rw[1]==="number"?fmt(rw[1]):rw[1],W-P,y+34);x.textAlign="left";
+      x.textAlign="right";x.font="400 32px 'Courier New',monospace";if(typeof rw[1]==="number"&&eurN(rw[1])!==null){x.fillText(fmt(rw[1]),W-P-230,y+34);x.fillStyle="#8f8c77";x.fillText(eurS(rw[1]),W-P,y+34)}else x.fillText(typeof rw[1]==="number"?fmt(rw[1]):rw[1],W-P,y+34);x.textAlign="left";
       y+=60;x.beginPath();x.moveTo(P,y);x.lineTo(W-P,y);x.stroke()});
     y+=20;
-    function line(label,val,col,bold){x.fillStyle=col;x.font=(bold?"700":"400")+" 34px 'Arial Narrow',Arial,sans-serif";x.fillText(label,P,y+36);x.textAlign="right";x.font=(bold?"700":"400")+" 34px 'Courier New',monospace";x.fillText(val,W-P,y+36);x.textAlign="left";y+=64}
-    if(order.who==="master")line("Собівартість (з майстром)",fmt(r.floor),"#e0932d",true);
-    else{line("Витрати",fmt(r.matCosts),"#e0932d",true);line("Заробіток компанії мінімальний",fmt(r.labor),"#dcd8c4",false)}
+    function line(label,val,col,bold,eu){x.fillStyle=col;x.font=(bold?"700":"400")+" 34px 'Arial Narrow',Arial,sans-serif";x.fillText(label,P,y+36);x.textAlign="right";x.font=(bold?"700":"400")+" 34px 'Courier New',monospace";var et=typeof eu==="number"?eurS(eu):"";if(et){x.fillText(val,W-P-240,y+36);x.fillStyle="#8f8c77";x.fillText(et,W-P,y+36)}else x.fillText(val,W-P,y+36);x.textAlign="left";y+=64}
+    if(order.who==="master")line("Собівартість (з майстром)",fmt(r.floor),"#e0932d",true,r.floor);
+    else{line("Витрати",fmt(r.matCosts),"#e0932d",true,r.matCosts);line("Заробіток компанії мінімальний",fmt(r.labor),"#dcd8c4",false,r.labor)}
     if(num(order.hours)>0)line("Витрачено годин",num(order.hours)+" год","#dcd8c4",false);
-    line("Рекомендована ціна",fmt(r.rec),"#dcd8c4",false);
-    if(r.gramPrice>0)line("Ціна за вагою · "+fmtG(r.weight)+" × "+fmt(num(settings.perGram)),fmt(r.gramPrice),"#dcd8c4",false);
-    line("Ціна для клієнта",fmt(r.price)+" "+fmtEur(r.price),"#dcd8c4",true);
-    line("Загальний заробіток компанії",fmt(r.earnTotal),r.earnTotal<0?"#d4553b":"#93b34a",true);
-    line(order.who==="master"?"Запас понад собівартість":"Понад ціль",fmt(r.margin)+" · "+pct(r.marginPct),r.status==="bad"?"#d4553b":"#93b34a",false);
+    line("Рекомендована ціна",fmt(r.rec),"#dcd8c4",false,r.rec);
+    if(r.gramPrice>0)line("Ціна за вагою · "+fmtG(r.weight)+" × "+fmt(num(settings.perGram)),fmt(r.gramPrice),"#dcd8c4",false,r.gramPrice);
+    line("Ціна для клієнта",fmt(r.price),"#dcd8c4",true,r.price);
+    line("Загальний заробіток компанії",fmt(r.earnTotal),r.earnTotal<0?"#d4553b":"#93b34a",true,r.earnTotal);
+    line(order.who==="master"?"Запас понад собівартість":"Понад ціль",fmt(r.margin)+" · "+pct(r.marginPct),r.status==="bad"?"#d4553b":"#93b34a",false,r.margin);
     x.fillStyle="#8f8c77";x.font="400 22px 'Arial Narrow',Arial,sans-serif";x.fillText("Внутрішня картка виробу · для документації",P,H-P+10);
     $("ov-img").src=c.toDataURL("image/png");$("ov").hidden=false;$("ov").scrollTop=0}
   getPh(order.photo).then(function(u){if(u){var im=new Image();im.onload=function(){draw(im)};im.onerror=function(){draw(null)};im.src=u}else draw(null)});
