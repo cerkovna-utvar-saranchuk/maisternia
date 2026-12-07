@@ -761,12 +761,17 @@ function telHref(v){var d=String(v||"").replace(/[^\d+]/g,"");return d?"tel:"+d:
 function instaUrl(v){v=String(v||"").trim();if(!v)return"";if(/^https?:\/\//i.test(v))return v;v=v.replace(/^@/,"").replace(/^(www\.)?instagram\.com\//i,"").replace(/[\/?#].*$/,"");return v?"https://instagram.com/"+encodeURIComponent(v):""}
 function effPrice(o){var f=num(o.fprice);return f!==null?f:num(o.price)}
 function matCost(o){var t=0,miss=0;(o.log||[]).forEach(function(e){var r=findIn(S.res,e.rid),p=num(e.p!==undefined&&e.p!==""?e.p:(r?r.price:""));if(p!==null&&p>0)t+=e.amt*p;else miss++});return {t:r2(t),miss:miss,n:(o.log||[]).length}}
-function factCost(o){var m=matCost(o),f=num(o.fcost);if(f===null&&!(m.t>0))return null;return r2(m.t+(f||0))}
+/* роботи підрядників із боргів, прив'язані до замовлення (в ₴), і переведення в валюту замовлення */
+function dbOrdWork(o){var t=0,by=[];(typeof dbArr==="function"?dbArr():[]).forEach(function(c){var s2=0;(c.moves||[]).forEach(function(e){if(e.type==="work"&&e.ord===o.id)s2+=e.amt});if(s2>0){t+=s2;by.push({n:c.name||"Без імені",v:s2})}});return {t:r2(t),by:by}}
+function uahTo(v,cur){if(!cur||cur==="₴")return v;var e=fxUah();if(cur==="€")return v/e;if(cur==="$"){var u=fxGet("usd");return u?v/e*u:null}if(cur==="lei"){var l=fxGet("lei");return l?v/e*l:null}return null}
+function dbOrdCost(o){var w=dbOrdWork(o);if(!(w.t>0))return 0;var c=uahTo(w.t,o.cur||"₴");return c===null?0:r2(c)}
+function factCost(o){var m=matCost(o),f=num(o.fcost),d=dbOrdCost(o);if(f===null&&!(m.t>0)&&!(d>0))return null;return r2(m.t+(f||0)+d)}
 function effCost(o){var f=factCost(o);return f!==null?f:(num(o.cost)||0)}
 function pfLine(o){
   var c=esc(o.cur||"₴"),pl=num(o.price),pc=num(o.cost)||0,m=matCost(o),fc=factCost(o),h="";
   if(pl!==null)h+='<span>План: '+r2(pl)+' − '+r2(pc)+' = <b>'+r2(pl-pc)+' '+c+'</b></span>';
   if(num(o.fprice)!==null||fc!==null){var ep=effPrice(o),ec=effCost(o);if(ep!==null){var fe=r2(ep-ec);h+='<span>Факт: '+r2(ep)+' − '+r2(ec)+' = <b>'+fe+' '+c+'</b></span>';if(pl!==null){var df=r2(fe-(pl-pc));h+='<span class="'+(df<0?"due":"")+'">Різниця: <b>'+(df>0?"+":"")+df+' '+c+'</b></span>'}}}
+  var dw=dbOrdWork(o);if(dw.t>0){var dc=uahTo(dw.t,o.cur||"₴");h+='<span class="mu">Підрядники (з боргів): '+(dc===null?r2(dw.t)+' ₴ · немає курсу для '+c:r2(dc)+' '+c)+' · '+dw.by.map(function(b){return esc(b.n)+' '+r2(b.v)+' ₴'}).join(", ")+'. Уже враховано у фактичних витратах, не дублюйте їх в «Інші витрати».</span>'}
   if(m.n)h+='<span class="mu">Метали зі списань: '+m.t+' '+c+(m.miss?' · без ціни: '+m.miss:'')+'</span>';
   if(fc===null&&num(o.fprice)!==null&&pc)h+='<span class="mu">Факт-витрати не внесено — беруться з плану ('+r2(pc)+' '+c+')</span>';
   return h}
