@@ -786,7 +786,13 @@ function calcPick(){var h=(S.calc&&Array.isArray(S.calc.hlist))?S.calc.hlist:[];
 function calcPull(){
   var o=ord(),id=val("calc-pick");if(!o)return;var h=(S.calc&&S.calc.hlist)||[],it=null;h.forEach(function(x){if(x.id===id)it=x});if(!it)return;
   var cost=it.floor;try{var st=Object.assign({},CALC.DEFAULTS,S.calc.settings||{}),r=CALC.compute(st,it.order||{});if(it.order&&it.order.who!=="master"&&isFinite(r.labor))cost=it.floor-r.labor}catch(e){}
-  o.price=String(it.price);o.cost=String(Math.round(cost));o.cur="₴";save();render();toast("Підставлено з розрахунку: ціна й витрати (без твоєї праці)",false)}
+  o.price=String(it.price);o.cost=String(Math.round(cost));o.cur="₴";
+  var io=it.order||{},added=0,notes=[],t=tcOf(o);
+  (Array.isArray(io.els)?io.els:[]).forEach(function(z){var q=+z.q||0;if(!z.a||q<=0)return;var ex=null;t.els.forEach(function(y){if(y.a===z.a)ex=y});if(!ex){t.els.push({a:z.a,q:q});added++}});
+  if(added)notes.push("елементів: "+added);
+  var tw=r2((num(io.handW)||0)+(num(io.castW)||0));if(tw>0&&!(num(o.wt)>0)){o.wt=String(tw);notes.push("вага "+tw+" г")}
+  if(num(io.hours)>0&&!num(t.hrs)){t.hrs=String(num(io.hours));notes.push("години "+num(io.hours))}
+  save();render();toast("Підставлено з розрахунку: ціна й витрати"+(notes.length?", "+notes.join(", "):"")+" (без твоєї праці у витратах)",false)}
 /* шаблони замовлень: параметри без клієнта, дат, фото й списань; і передача в калькулятор */
 function tplArr(){if(!Array.isArray(S.tpl))S.tpl=[];return S.tpl}
 var TPL_F=["name","kind","wt","dstone","dwood","dbox","dicon","dother","price","cost","cur","wish","notes","mf","mg","mown"];
