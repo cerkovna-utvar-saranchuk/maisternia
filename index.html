@@ -812,8 +812,16 @@ function calcPush(){
     if(!r||r.status==="none"){toast("Спочатку введи дані виробу",false);return}
     if(!confirm("Записати в замовлення «"+(o.name||"Без назви")+"»: ціну "+Math.round(r.price)+" ₴ і витрати (план)? Поточні значення цих полів буде замінено."))return;
     calcApply(o,io,r.price,r.floor)}catch(e){toast("Не вдалося порахувати",false)}}
+function calcMkOrd(){
+  var io=S.calc&&S.calc.order||{};
+  try{var st=Object.assign({},CALC.DEFAULTS,S.calc.settings||{}),r=CALC.compute(st,io);
+    if(!r||r.status==="none"){toast("Спочатку введи дані виробу",false);return}
+    var o={id:uid(),name:io.name||"",due:"",notes:"",items:[],plan:false,t0:Date.now(),status:"sketch"};
+    S.orders.unshift(o);S.calc.link=o.id;calcApply(o,io,r.price,r.floor);
+    act("tab",{tab:"o"});act("open",{id:o.id});toast("Створено замовлення з розрахунку. Внесіть замовника й термін",false)}catch(e){toast("Не вдалося створити замовлення",false)}}
 function calcLinkHtml(){
-  var o=S.calc&&S.calc.link?findIn(S.orders,S.calc.link):null;if(!o)return"";
+  var o=S.calc&&S.calc.link?findIn(S.orders,S.calc.link):null;
+  if(!o)return '<section class="sec" style="margin-bottom:12px"><div class="mu sm" style="margin-bottom:8px">Клієнт погодився? Створи замовлення з цього розрахунку: перейдуть ціна, витрати, литі елементи, вага й години.</div><button class="btn full" data-act="calc-mkord">Створити замовлення з розрахунку</button></section>';
   return '<section class="sec" style="margin-bottom:12px"><div class="sh"><h2>Розрахунок замовлення</h2></div><div class="mu sm" style="margin-bottom:8px">«'+esc(o.name||"Без назви")+'»: калькулятор відкритий для цього замовлення. Закінчив — запиши результат у замовлення.</div><div class="ef"><button class="btn" data-act="calc-push">Записати в замовлення</button><button class="btn ghost" data-act="calc-open" data-id="'+o.id+'">До замовлення</button><button class="lnk" data-act="calc-unlink">Відкріпити</button></div></section>'}
 /* шаблони замовлень: параметри без клієнта, дат, фото й списань; і передача в калькулятор */
 function tplArr(){if(!Array.isArray(S.tpl))S.tpl=[];return S.tpl}
@@ -1839,6 +1847,8 @@ function catHtml(){
     h+='<section class="sec"><div class="sh"><h2>Артикули '+g[1]+'</h2><span class="hint">'+it.length+'</span></div><div class="cag">'
     +it.map(function(c){return '<div class="cac"><img src="'+catSrc(c)+'" alt="'+c.a+'" loading="lazy" data-act="tc-fo" data-a="'+c.a+'"><b>'+c.a+'</b><span>'+catSpan(c)+'</span><input data-cn="'+c.a+'" value="'+esc(catNote(c.a))+'" placeholder="гума / віск"></div>'}).join("")+'</div></section>'});
   return h}
+function tcCalcSrc(){var L=[],c=S.calc||{},co=c.order||{};if(Array.isArray(co.els)&&co.els.length)L.push({id:"cur",n:"Поточний у калькуляторі"+(co.name?" · "+co.name:""),els:co.els});(Array.isArray(c.hlist)?c.hlist:[]).forEach(function(it){var io=it.order||{};if(Array.isArray(io.els)&&io.els.length)L.push({id:it.id,n:(io.name||"Без назви")+" · "+it.price+" ₴",els:io.els})});return L}
+function tcFromCalcHtml(){var L=tcCalcSrc();if(!L.length)return"";return '<div class="cl2" style="margin-top:8px"><select id="tc-csrc">'+L.map(function(x){return '<option value="'+esc(x.id)+'">'+esc(x.n)+'</option>'}).join("")+'</select><button class="btn ghost" data-act="tc-fromcalc">Скопіювати з розрахунку</button></div>'}
 function tcOf(o){if(!o.tc)o.tc={};if(!Array.isArray(o.tc.els))o.tc.els=[];return o.tc}
 var tcPick=false;
 var TCS=[["wait","Очікує"],["work","У роботі"],["qc","Контроль"],["rew","Доопрацювання"],["done","Готово"]];
@@ -1888,6 +1898,7 @@ function tcHtml(o){
   else h+='<p class="empty">Елементів поки немає</p>';
   (function(){var w=tcCastW(t);if(w.sum>0)h+='<p class="mu sm" style="margin:6px 0">Вага литва ≈ '+w.txt+' г'+(w.miss?' (ще '+w.miss+' без ваги)':'')+'</p>'})();
   h+=tcPick?'<div class="cag cpk">'+CAT.map(function(c){return '<button class="cac" data-act="tc-add" data-a="'+c.a+'"><img src="'+catSrc(c)+'" alt=""><b>'+c.a+'</b><span>'+catSpan(c)+'</span></button>'}).join("")+'</div><button class="lnk" data-act="tc-pick">Закрити довідник</button>':'<button class="addb" data-act="tc-pick">+ Елемент з довідника</button>';
+  h+=tcFromCalcHtml();
   h+='</section><section class="sec"><div class="sh"><h2>Процеси</h2><span class="hint">додаткові роботи</span></div>'+tcPrRows(t);
   h+='</section><section class="sec"><div class="sh"><h2>Виконання</h2></div><div class="ef"><label class="fld"><span>Виконавець</span><input data-tc="exec" list="tc-ex" value="'+esc(t.exec||"")+'" placeholder="кому видано"><datalist id="tc-ex">'+(S.masters||[]).map(function(m){return '<option value="'+esc(m.name||"")+'">'}).join("")+'</datalist></label><label class="fld"><span>Дата видачі</span><input type="date" data-tc="issued" value="'+esc(t.issued||"")+'"></label></div>'
   +'<div class="mu sm" style="margin:8px 0 4px">Обсяг роботи</div><div class="kindsw">'+[["part","Часткова обробка"],["full","Готовий виріб"]].map(function(v){return '<button class="'+(t.scope===v[0]?"on":"")+'" data-act="tc-fin" data-v="'+v[0]+'">'+v[1]+'</button>'}).join("")+'</div>'+f("finn","Що саме зробити","напр. відпиляти литники, галтовка; або: полірування, чорніння всередині")
@@ -2095,6 +2106,7 @@ function tcShow(o,mode){
 function tcAct(a,d){
   var o=ord(),t=o&&tcOf(o);
   if(a==="tc-pick"){tcPick=!tcPick;render();return true}
+  if(a==="tc-fromcalc"&&o){var id=val("tc-csrc"),src=null;tcCalcSrc().forEach(function(x){if(x.id===id)src=x});if(!src)return true;var t=tcOf(o),add=0,kept=0;src.els.forEach(function(z){var q=+z.q||0;if(!z.a||q<=0)return;var ex=null;t.els.forEach(function(y){if(y.a===z.a)ex=y});if(ex)kept++;else{t.els.push({a:z.a,q:q});add++}});save();render();toast("З розрахунку додано елементів: "+add+(kept?" (вже були: "+kept+")":""),false);return true}
   if(a==="tc-ch"&&o){t.chg=!t.chg;save();render();return true}
   if(a==="tc-photo"&&o){t.photo=d.id;save();render();return true}
   if(a==="tc-add"&&o){var e=null;t.els.forEach(function(z){if(z.a===d.a)e=z});if(e)e.q++;else t.els.push({a:d.a,q:1});save();render();return true}
@@ -2836,7 +2848,7 @@ function act(a,d){
     case "rub-del":var rid0=ideaRub;S.rubrics=S.rubrics.filter(function(r){return r.id!==rid0});S.ideas.forEach(function(x){if(x.rid===rid0)x.rid=""});ideaRub="";rubEdit=false;save();render();toast("Рубрику видалено, ідеї лишилися в загальній папці",false);break;
     case "idea-plan":ideaPlan(d.id);break;
     case "to-order":var tp=ord();if(tp){tp.plan=false;tp.status="sketch";tab="o";save();render();toast("Проєкт перенесено в замовлення",false)}break;
-    case "log-add":logAdd();break;case "calc-pull":calcPull();break;case "ex-add":var eo=ord();if(eo){var en=val("ex-n").trim(),ea=num(val("ex-a"));if(!ea||ea<=0){foc("ex-a");break}eo.exp=expArr(eo);eo.exp.push({id:uid(),n:en,a:String(ea),c:val("ex-c")||eo.cur||"₴"});save();render()}break;case "ex-del":var ed=ord();if(ed){ed.exp=expArr(ed).filter(function(x){return x.id!==d.id});save();render()}break;case "calc-push":calcPush();break;case "calc-unlink":if(S.calc){S.calc.link="";save();render()}break;case "calc-open":act("tab",{tab:"o"});act("open",{id:d.id});break;case "tpl-save":var tso=ord();if(tso)tplSave(tso);break;case "tpl-calc":var tco=ord();if(tco)calcSend(tco,tco.id);break;case "tpl-new":tplNew(d.id);break;case "tpl-tcalc":var tt=findIn(tplArr(),d.id);if(tt)calcSend(tt.d,null);break;case "tpl-del":var td=findIn(tplArr(),d.id);if(td&&confirm("Видалити шаблон «"+td.n+"»?")){S.tpl=tplArr().filter(function(x){return x.id!==td.id});save();render();toast("Шаблон видалено",false)}break;case "qa-open":qaOpen=true;qaFiles=[];render();foc("qa-name");break;case "qa-cancel":qaOpen=false;qaFiles=[];render();break;case "qa-save":qaSave(false);break;case "qa-save-photo":qaSave(true);break;
+    case "log-add":logAdd();break;case "calc-pull":calcPull();break;case "ex-add":var eo=ord();if(eo){var en=val("ex-n").trim(),ea=num(val("ex-a"));if(!ea||ea<=0){foc("ex-a");break}eo.exp=expArr(eo);eo.exp.push({id:uid(),n:en,a:String(ea),c:val("ex-c")||eo.cur||"₴"});save();render()}break;case "ex-del":var ed=ord();if(ed){ed.exp=expArr(ed).filter(function(x){return x.id!==d.id});save();render()}break;case "calc-push":calcPush();break;case "calc-mkord":calcMkOrd();break;case "calc-unlink":if(S.calc){S.calc.link="";save();render()}break;case "calc-open":act("tab",{tab:"o"});act("open",{id:d.id});break;case "tpl-save":var tso=ord();if(tso)tplSave(tso);break;case "tpl-calc":var tco=ord();if(tco)calcSend(tco,tco.id);break;case "tpl-new":tplNew(d.id);break;case "tpl-tcalc":var tt=findIn(tplArr(),d.id);if(tt)calcSend(tt.d,null);break;case "tpl-del":var td=findIn(tplArr(),d.id);if(td&&confirm("Видалити шаблон «"+td.n+"»?")){S.tpl=tplArr().filter(function(x){return x.id!==td.id});save();render();toast("Шаблон видалено",false)}break;case "qa-open":qaOpen=true;qaFiles=[];render();foc("qa-name");break;case "qa-cancel":qaOpen=false;qaFiles=[];render();break;case "qa-save":qaSave(false);break;case "qa-save-photo":qaSave(true);break;
     case "log-del":logDel(d.id);break;
     case "lb-open":lbId=d.id;lbRO=false;lbArmed=false;lbShow();break;
     case "lb-close":lbId=null;lbRO=false;lbArmed=false;lbShow();break;
