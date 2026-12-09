@@ -765,15 +765,25 @@ function matCost(o){var t=0,miss=0;(o.log||[]).forEach(function(e){var r=findIn(
 /* роботи підрядників із боргів, прив'язані до замовлення (в ₴), і переведення в валюту замовлення */
 function dbOrdWork(o){var t=0,by=[];(typeof dbArr==="function"?dbArr():[]).forEach(function(c){var s2=0;(c.moves||[]).forEach(function(e){if(e.type==="work"&&e.ord===o.id)s2+=e.amt});if(s2>0){t+=s2;by.push({n:c.name||"Без імені",v:s2})}});return {t:r2(t),by:by}}
 function uahTo(v,cur){if(!cur||cur==="₴")return v;var e=fxUah();if(cur==="€")return v/e;if(cur==="$"){var u=fxGet("usd");return u?v/e*u:null}if(cur==="lei"){var l=fxGet("lei");return l?v/e*l:null}return null}
+/* валюти: усе, що вноситься в ₴/€/$/lei, зводиться до валюти замовлення */
+function toUahC(v,c){if(!c||c==="₴")return v;var e=fxUah();if(c==="€")return v*e;if(c==="$"){var u=fxGet("usd");return u?v/u*e:null}if(c==="lei"){var l=fxGet("lei");return l?v/l*e:null}return null}
+function toCur(v,from,to){from=from||"₴";to=to||"₴";if(from===to)return v;var u=toUahC(v,from);if(u===null)return v;var r=uahTo(u,to);return r===null?v:r2(r)}
+function ccurOf(o){return o.ccur||o.cur||"₴"}
+function planCostOf(o){return toCur(num(o.cost)||0,ccurOf(o),o.cur||"₴")}
+function expArr(o){return Array.isArray(o.exp)?o.exp:[]}
+function expSum(o){var t=0;expArr(o).forEach(function(x){t+=toCur(num(x.a)||0,x.c||"₴",o.cur||"₴")});return r2(t)}
+function expHtml(o){
+  var L=expArr(o).map(function(x){return '<div class="prev"><span class="nm">'+esc(x.n||"Витрата")+' <span class="mu sm">'+esc(x.a)+' '+esc(x.c||"₴")+((x.c||"₴")!==(o.cur||"₴")?' ≈ '+toCur(num(x.a)||0,x.c||"₴",o.cur||"₴")+' '+esc(o.cur||"₴"):"")+'</span></span><button class="ico" data-act="ex-del" data-id="'+x.id+'" aria-label="Видалити">×</button></div>'}).join("");
+  return '<div class="sh" style="margin-top:6px"><h2>Інші витрати</h2><span class="hint">таксі, доставка…</span></div>'+L+'<div class="ef"><input id="ex-n" class="full" placeholder="Що (наприклад: таксі)"><div class="cl2"><input id="ex-a" inputmode="decimal" placeholder="Сума"><select id="ex-c">'+CURS.map(function(c){return '<option'+(c===(o.cur||"₴")?" selected":"")+'>'+c+'</option>'}).join("")+'</select></div><button class="btn ghost full" data-act="ex-add">+ Додати витрату</button></div>'}
 function dbOrdCost(o){var w=dbOrdWork(o);if(!(w.t>0))return 0;var c=uahTo(w.t,o.cur||"₴");return c===null?0:r2(c)}
-function factCost(o){var m=matCost(o),f=num(o.fcost),d=dbOrdCost(o);if(f===null&&!(m.t>0)&&!(d>0))return null;return r2(m.t+(f||0)+d)}
-function effCost(o){var f=factCost(o);return f!==null?f:(num(o.cost)||0)}
+function factCost(o){var m=matCost(o),f=num(o.fcost),d=dbOrdCost(o),x=expSum(o);if(f===null&&!(m.t>0)&&!(d>0)&&!(x>0))return null;return r2(toCur(m.t,"₴",o.cur||"₴")+toCur(f||0,ccurOf(o),o.cur||"₴")+d+x)}
+function effCost(o){var f=factCost(o);return f!==null?f:planCostOf(o)}
 function pfLine(o){
-  var c=esc(o.cur||"₴"),pl=num(o.price),pc=num(o.cost)||0,m=matCost(o),fc=factCost(o),h="";
+  var c=esc(o.cur||"₴"),pl=num(o.price),pc=planCostOf(o),m=matCost(o),fc=factCost(o),h="";
   if(pl!==null)h+='<span>План: '+r2(pl)+' − '+r2(pc)+' = <b>'+r2(pl-pc)+' '+c+'</b></span>';
   if(num(o.fprice)!==null||fc!==null){var ep=effPrice(o),ec=effCost(o);if(ep!==null){var fe=r2(ep-ec);h+='<span>Факт: '+r2(ep)+' − '+r2(ec)+' = <b>'+fe+' '+c+'</b></span>';if(pl!==null){var df=r2(fe-(pl-pc));h+='<span class="'+(df<0?"due":"")+'">Різниця: <b>'+(df>0?"+":"")+df+' '+c+'</b></span>'}}}
   var dw=dbOrdWork(o);if(dw.t>0){var dc=uahTo(dw.t,o.cur||"₴");h+='<span class="mu">Підрядники (з боргів): '+(dc===null?r2(dw.t)+' ₴ · немає курсу для '+c:r2(dc)+' '+c)+' · '+dw.by.map(function(b){return esc(b.n)+' '+r2(b.v)+' ₴'}).join(", ")+'. Уже враховано у фактичних витратах, не дублюйте їх в «Інші витрати».</span>'}
-  if(m.n)h+='<span class="mu">Метали зі списань: '+m.t+' '+c+(m.miss?' · без ціни: '+m.miss:'')+'</span>';
+  if(m.n)h+='<span class="mu">Метали зі списань: '+toCur(m.t,"₴",o.cur||"₴")+' '+c+(m.miss?' · без ціни: '+m.miss:'')+'</span>';
   if(fc===null&&num(o.fprice)!==null&&pc)h+='<span class="mu">Факт-витрати не внесено — беруться з плану ('+r2(pc)+' '+c+')</span>';
   return h}
 var DET=[["wt","Вага виробу, г"],["dstone","Камені, ₴"],["dwood","Дерево, ₴"],["dbox","Скринька, ₴"],["dicon","Ікона, ₴"],["dother","Інше, ₴"]];
@@ -786,7 +796,7 @@ function calcPick(){var h=(S.calc&&Array.isArray(S.calc.hlist))?S.calc.hlist:[];
 /* розрахунок -> замовлення: ціна, витрати (без твоєї праці), литі елементи, вага, години */
 function calcApply(o,io,price,floor){
   var cost=floor;try{var st=Object.assign({},CALC.DEFAULTS,S.calc.settings||{}),r=CALC.compute(st,io||{});if(io&&io.who!=="master"&&isFinite(r.labor))cost=floor-r.labor}catch(e){}
-  o.price=String(Math.round(price));o.cost=String(Math.round(cost));o.cur="₴";
+  var oc=o.cur&&o.cur!=="₴"?o.cur:"₴",pc2=oc==="₴"?price:uahTo(price,oc);if(pc2===null){oc="₴";pc2=price}o.price=String(oc==="₴"?Math.round(pc2):r2(pc2));o.cost=String(Math.round(cost));o.cur=oc;o.ccur="₴";
   io=io||{};var added=0,notes=[],t=tcOf(o);
   (Array.isArray(io.els)?io.els:[]).forEach(function(z){var q=+z.q||0;if(!z.a||q<=0)return;var ex=null;t.els.forEach(function(y){if(y.a===z.a)ex=y});if(!ex){t.els.push({a:z.a,q:q});added++}});
   if(added)notes.push("елементів: "+added);
@@ -881,9 +891,11 @@ function clientSection(o){
    +'<label class="fld"><span>Аванс</span><input data-f="adv" inputmode="decimal" value="'+esc(o.adv)+'" placeholder="0"></label></div>'
    +'<label class="fld"><span>Валюта</span><select data-f="cur">'+CURS.map(function(c){return '<option'+((o.cur||"₴")===c?" selected":"")+'>'+c+'</option>'}).join("")+'</select></label>'
    +'<div class="cl2"><label class="fld"><span>Витрати (план)</span><input data-f="cost" inputmode="decimal" value="'+esc(o.cost)+'" placeholder="0"></label>'
-   +'<label class="fld"><span>Дата завершення</span><input data-f="doneAt" type="date" value="'+esc(o.doneAt)+'"></label></div>'
+   +'<label class="fld"><span>Валюта витрат</span><select data-f="ccur">'+CURS.map(function(c){return '<option'+(ccurOf(o)===c?" selected":"")+'>'+c+'</option>'}).join("")+'</select></label></div>'
+   +'<div class="cl2"><label class="fld"><span>Дата завершення</span><input data-f="doneAt" type="date" value="'+esc(o.doneAt)+'"></label></div>'
    +'<div class="cl2"><label class="fld"><span>Ціна (факт)</span><input data-f="fprice" inputmode="decimal" value="'+esc(o.fprice)+'" placeholder="якщо змінилась"></label>'
    +'<label class="fld"><span>Інші витрати (факт)</span><input data-f="fcost" inputmode="decimal" value="'+esc(o.fcost)+'" placeholder="камені, інше"></label></div>'
+   +'<div id="exl">'+expHtml(o)+'</div>'
    +detailsHtml(o)
    +'<div class="bal" id="bal">'+moneyLine(o)+'</div><div class="bal pf" id="pf">'+pfLine(o)+'</div>'
    +'<label class="fld"><span>Побажання клієнта</span><textarea data-f="wish" rows="2" placeholder="Довжина ланцюжка, розмір, гравіювання…">'+esc(o.wish)+'</textarea></label>';
@@ -2824,7 +2836,7 @@ function act(a,d){
     case "rub-del":var rid0=ideaRub;S.rubrics=S.rubrics.filter(function(r){return r.id!==rid0});S.ideas.forEach(function(x){if(x.rid===rid0)x.rid=""});ideaRub="";rubEdit=false;save();render();toast("Рубрику видалено, ідеї лишилися в загальній папці",false);break;
     case "idea-plan":ideaPlan(d.id);break;
     case "to-order":var tp=ord();if(tp){tp.plan=false;tp.status="sketch";tab="o";save();render();toast("Проєкт перенесено в замовлення",false)}break;
-    case "log-add":logAdd();break;case "calc-pull":calcPull();break;case "calc-push":calcPush();break;case "calc-unlink":if(S.calc){S.calc.link="";save();render()}break;case "calc-open":act("tab",{tab:"o"});act("open",{id:d.id});break;case "tpl-save":var tso=ord();if(tso)tplSave(tso);break;case "tpl-calc":var tco=ord();if(tco)calcSend(tco,tco.id);break;case "tpl-new":tplNew(d.id);break;case "tpl-tcalc":var tt=findIn(tplArr(),d.id);if(tt)calcSend(tt.d,null);break;case "tpl-del":var td=findIn(tplArr(),d.id);if(td&&confirm("Видалити шаблон «"+td.n+"»?")){S.tpl=tplArr().filter(function(x){return x.id!==td.id});save();render();toast("Шаблон видалено",false)}break;case "qa-open":qaOpen=true;qaFiles=[];render();foc("qa-name");break;case "qa-cancel":qaOpen=false;qaFiles=[];render();break;case "qa-save":qaSave(false);break;case "qa-save-photo":qaSave(true);break;
+    case "log-add":logAdd();break;case "calc-pull":calcPull();break;case "ex-add":var eo=ord();if(eo){var en=val("ex-n").trim(),ea=num(val("ex-a"));if(!ea||ea<=0){foc("ex-a");break}eo.exp=expArr(eo);eo.exp.push({id:uid(),n:en,a:String(ea),c:val("ex-c")||eo.cur||"₴"});save();render()}break;case "ex-del":var ed=ord();if(ed){ed.exp=expArr(ed).filter(function(x){return x.id!==d.id});save();render()}break;case "calc-push":calcPush();break;case "calc-unlink":if(S.calc){S.calc.link="";save();render()}break;case "calc-open":act("tab",{tab:"o"});act("open",{id:d.id});break;case "tpl-save":var tso=ord();if(tso)tplSave(tso);break;case "tpl-calc":var tco=ord();if(tco)calcSend(tco,tco.id);break;case "tpl-new":tplNew(d.id);break;case "tpl-tcalc":var tt=findIn(tplArr(),d.id);if(tt)calcSend(tt.d,null);break;case "tpl-del":var td=findIn(tplArr(),d.id);if(td&&confirm("Видалити шаблон «"+td.n+"»?")){S.tpl=tplArr().filter(function(x){return x.id!==td.id});save();render();toast("Шаблон видалено",false)}break;case "qa-open":qaOpen=true;qaFiles=[];render();foc("qa-name");break;case "qa-cancel":qaOpen=false;qaFiles=[];render();break;case "qa-save":qaSave(false);break;case "qa-save-photo":qaSave(true);break;
     case "log-del":logDel(d.id);break;
     case "lb-open":lbId=d.id;lbRO=false;lbArmed=false;lbShow();break;
     case "lb-close":lbId=null;lbRO=false;lbArmed=false;lbShow();break;
