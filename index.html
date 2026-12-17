@@ -549,6 +549,7 @@ function addForm(kind){
 var ST=[{k:"sketch",n:"Ескіз",c:"mu"},{k:"agree",n:"Узгодження",c:"warn"},{k:"work",n:"У роботі",c:"ac"},{k:"ready",n:"Готово",c:"ok"},{k:"given",n:"Видано",c:"mu"},{k:"cancel",n:"Скасовано",c:"bad"}];
 function stOf(o){return o.status||"work"}
 function stInfo(o){var k=stOf(o);for(var i=0;i<ST.length;i++)if(ST[i].k===k)return ST[i];return ST[2]}
+function stOpen(o){var k=stOf(o);return k!=="given"&&k!=="cancel"}
 function stActive(o){var k=stOf(o);return k!=="ready"&&k!=="given"&&k!=="cancel"}
 function stRank(o){var k=stOf(o);return k==="cancel"?3:k==="given"?2:k==="ready"?1:0}
 function sortOrders(arr){
@@ -716,13 +717,13 @@ function homeInfo(){
   if(over)h+='<span class="bad">Прострочено <b>'+over+'</b></span>';
   return h?'<div class="hinfo">'+h+'</div>':""}
 function homeChips(){
-  var all=S.orders.filter(function(o){return !o.plan}),na=all.filter(stActive).length,nr=all.length-na;
+  var all=S.orders.filter(function(o){return !o.plan}),na=all.filter(stOpen).length,nr=all.length-na;
   function c(k,t,n){return '<button class="chip'+(homeF===k?" on":"")+'" data-act="hf" data-f="'+k+'">'+t+' ('+n+')</button>'}
   return '<div class="chips hchips">'+c("act","Активні",na)+c("arch","Архів",nr)+c("all","Усі",all.length)+'</div>'}
 function homeHtml(){
   var arr=sortOrders(S.orders.filter(function(o){return !o.plan}));
-  if(homeF==="act")arr=arr.filter(stActive);else if(homeF==="arch")arr=arr.filter(function(o){return !stActive(o)});
-  var body=arr.length?arr.map(card).join(""):'<div class="emptyst">'+(homeF==="arch"?"Готових і виданих замовлень ще немає.":S.orders.some(function(o){return !o.plan})?"Активних замовлень немає. Нове додайте кнопкою вгорі.":"Замовлень ще немає. Додайте перше кнопкою вгорі.")+'</div>';
+  if(homeF==="act")arr=arr.filter(stOpen);else if(homeF==="arch")arr=arr.filter(function(o){return !stOpen(o)});
+  var body=arr.length?arr.map(card).join(""):'<div class="emptyst">'+(homeF==="arch"?"Виданих і скасованих замовлень ще немає.":S.orders.some(function(o){return !o.plan})?"Активних замовлень немає. Нове додайте кнопкою вгорі.":"Замовлень ще немає. Додайте перше кнопкою вгорі.")+'</div>';
   return sysbarHtml()+brandHtml()+moneyHome()+homeInfo()+alertHtml()+'<div class="homebar"><button class="btn" data-act="new">+ Замовлення</button><button class="lnk" data-act="qa-go">Завершене замовлення в історію</button></div>'+(newPick?pickHtml():"")+homeChips()+body}
 function listHtml(){
   if(tab!=="p")return homeHtml();
