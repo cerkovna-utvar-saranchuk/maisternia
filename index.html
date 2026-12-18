@@ -434,6 +434,9 @@ details.det{margin:10px 0;padding:10px 12px;border:1px solid #3a3c2c;border-radi
 .pmph{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:0 0 10px}.pmp{position:relative;aspect-ratio:1;border:1px solid #3a3c2c;border-radius:4px;overflow:hidden;background:#161912}.pmp img{width:100%;height:100%;object-fit:cover;display:block}.pmx{position:absolute;right:4px;top:4px;width:36px;height:36px;background:rgba(0,0,0,.7)}
 
 .pm3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}.pm3 .btn{padding:0 2px;font-size:12px;letter-spacing:.02em;min-height:46px}
+.poind{display:flex;align-items:center;gap:14px;width:100%;margin:10px 0;padding:8px 14px;background:var(--surface);border:0;box-shadow:inset 0 0 0 1px var(--line);text-align:left;cursor:pointer}.poind svg{width:42px;height:42px;flex:none;animation:pob 2.6s ease-in-out infinite}.poind .pot{display:flex;flex-direction:column;gap:2px;font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}.poind small{color:var(--mute);font-size:10px}.poind.l1 svg{animation-duration:1.7s}.poind.l2 svg{animation-duration:1s}.poind.l3 svg{animation-duration:.55s}
+@keyframes pob{0%,100%{opacity:1;filter:drop-shadow(0 0 7px currentColor)}50%{opacity:.22;filter:none}}
+.popan{margin:0 0 12px;padding:16px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);display:flex;flex-direction:column;gap:10px}.popan h2{margin:0;font:600 17px var(--display);letter-spacing:.04em;color:var(--ink)}
 .poask{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(7,7,6,.82)}.poask .pbox{width:100%;max-width:360px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);padding:22px 20px;display:flex;flex-direction:column;gap:12px}.poask h2{margin:0;font:600 20px var(--display);letter-spacing:.04em;color:var(--ink)}.poask p{margin:0;color:var(--mute);font-size:14px}
 .home{position:fixed;inset:0;z-index:50;background:#070706;overflow:hidden}.home[hidden]{display:none}body.homeon{overflow:hidden}
 .hm1,.hm2{position:absolute;inset:0;transition:opacity .3s}.hm2{opacity:0;pointer-events:none;background:#070706}.home.m .hm1{opacity:0;pointer-events:none}.home.m .hm2{opacity:1;pointer-events:auto}
@@ -727,7 +730,7 @@ function homeHtml(){
   var arr=sortOrders(S.orders.filter(function(o){return !o.plan}));
   if(homeF==="act")arr=arr.filter(stOpen);else if(homeF==="arch")arr=arr.filter(function(o){return !stOpen(o)});
   var body=arr.length?arr.map(card).join(""):'<div class="emptyst">'+(homeF==="arch"?"Виданих і скасованих замовлень ще немає.":S.orders.some(function(o){return !o.plan})?"Активних замовлень немає. Нове додайте кнопкою вгорі.":"Замовлень ще немає. Додайте перше кнопкою вгорі.")+'</div>';
-  return sysbarHtml()+brandHtml()+moneyHome()+homeInfo()+alertHtml()+'<div class="homebar"><button class="btn" data-act="new">+ Замовлення</button><button class="lnk" data-act="qa-go">Завершене замовлення в історію</button></div>'+(newPick?pickHtml():"")+homeChips()+body}
+  return sysbarHtml()+brandHtml()+poIndHtml()+moneyHome()+homeInfo()+alertHtml()+'<div class="homebar"><button class="btn" data-act="new">+ Замовлення</button><button class="lnk" data-act="qa-go">Завершене замовлення в історію</button></div>'+(newPick?pickHtml():"")+homeChips()+body}
 function listHtml(){
   if(tab!=="p")return homeHtml();
   var arr=S.orders.filter(function(o){return !!o.plan}),n=arr.length;
@@ -2782,13 +2785,29 @@ function poHtml(){
    +(open.length?open.slice().reverse().map(poCard).join(""):'<div class="emptyst">Ідей поки немає. Записуйте сюди цікаві моменти роботи, складнощі, готові вироби.</div>')+'</section>';
   if(done.length)h+='<details class="det" style="margin-top:14px"><summary>Вже викладено ('+done.length+')</summary>'+done.map(poCard).join("")+'</details>';
   return h}
-var poAsked=false;
-function poAskHide(){var e=document.getElementById("po-ask");if(e)e.remove()}
-function poAskShow(){
-  if(poAsked)return;poAsked=true;if(poLast()===today())return;
-  var n=poDays(),el=document.createElement("div");el.id="po-ask";el.className="poask";
-  el.innerHTML='<div class="pbox"><h2>Сьогодні вже був допис в Instagram?</h2><p>Останній: '+poAgo(n)+'</p><button class="btn" data-act="po-ask-yes">Так, виклав</button><button class="btn ghost" data-act="po-ask-no">Ще ні</button><button class="lnk" data-act="po-ask-open">Відкрити «Пости»</button></div>';
-  document.body.appendChild(el)}
+var PO_COL=["#6fae4a","#e3c23a","#e0932d","#d0432e"],PO_IG="https://www.instagram.com/cerkovna_utvar_saranchuk/",poPanel=false,poAC=null;
+function poLevel(){var n=poDays();return n===null?3:(n<=1?0:(n===2?1:(n===3?2:3)))}
+function poTrefoil(){
+  var r1=16,r2=47,h="",i,a,a1,a2;
+  function P(r,t){return (r*Math.cos(t)).toFixed(2)+" "+(r*Math.sin(t)).toFixed(2)}
+  for(i=0;i<3;i++){a=-Math.PI/2+i*2*Math.PI/3;a1=a-Math.PI/6;a2=a+Math.PI/6;
+    h+='<path d="M'+P(r2,a1)+"A"+r2+" "+r2+" 0 0 1 "+P(r2,a2)+"L"+P(r1,a2)+"A"+r1+" "+r1+" 0 0 0 "+P(r1,a1)+'Z"/>'}
+  return '<svg viewBox="-52 -52 104 104" fill="currentColor" aria-hidden="true">'+h+'<circle r="9"/></svg>'}
+function poSnd(lv){
+  try{if(localStorage.getItem("po-mute")==="1")return;
+    var C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+    var ac=poAC||(poAC=new C());if(ac.state==="suspended")ac.resume();
+    var rate=[3,5,9,16][lv],t0=ac.currentTime+0.03,t=0;
+    var tick=function(at){var len=Math.floor(ac.sampleRate*0.012),b=ac.createBuffer(1,len,ac.sampleRate),d=b.getChannelData(0);
+      for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);
+      var s=ac.createBufferSource(),g=ac.createGain();s.buffer=b;g.gain.value=0.45+Math.random()*0.45;s.connect(g);g.connect(ac.destination);s.start(at)};
+    for(;;){t+=-Math.log(1-Math.random())/rate;if(t>=1.8)break;tick(t0+t)}
+  }catch(e){}}
+function poIndHtml(){
+  var lv=poLevel(),n=poDays(),muted=false;try{muted=localStorage.getItem("po-mute")==="1"}catch(e){}
+  var h='<button class="poind l'+lv+'" data-act="po-ind" style="color:'+PO_COL[lv]+'">'+poTrefoil()+'<span class="pot"><small>Instagram</small><b>'+(n===null?"допису ще не було":(n===0?"сьогодні був допис":(n===1?"учора був допис":n+" "+plural(n,"день","дні","днів")+" без допису")))+'</b></span></button>';
+  if(poPanel)h+='<div class="popan"><h2>Чи виставляв ти сьогодні?</h2><button class="btn" data-act="po-yes">Виставив</button><button class="btn ghost" data-act="po-no">Не виставив</button><button class="btn ghost" data-act="po-go">Бажаю виставити: відкрити Instagram</button><button class="lnk" data-act="po-snd">Звук лічильника: '+(muted?"вимкнено":"увімкнено")+'</button></div>';
+  return h}
 function poAct(a,d){
   var x=d&&d.id?findIn(poArr(),d.id):null;
   switch(a){
@@ -2796,9 +2815,11 @@ function poAct(a,d){
    case"po-done":if(x){var pf=d.p==="th"?"th":"ig";x.done=true;x.dp=today();x.pf=pf;poLog().push({id:uid(),d:x.dp,i:x.id,p:pf});save();render();toast("Позначено як викладене",false)}return true;
    case"po-undo":if(x){x.done=false;x.dp="";S.pl=poLog().filter(function(e){return e.i!==x.id});save();render()}return true;
    case"po-del":if(x){S.po=poArr().filter(function(y){return y!==x});S.pl=poLog().filter(function(e){return e.i!==x.id});save();render();toast("Ідею видалено",false)}return true;
-   case"po-ask-yes":poLog().push({id:uid(),d:today(),i:"",p:"ig"});save();poAskHide();homeStats();if(!homeOn)render();toast("Записано: сьогодні був допис в Instagram",false);return true;
-   case"po-ask-no":poAskHide();return true;
-   case"po-ask-open":poAskHide();if(homeOn)homeHide();act("tab",{tab:"z"});return true;
+   case"po-ind":poPanel=!poPanel;render();if(poPanel)poSnd(poLevel());return true;
+   case"po-yes":poLog().push({id:uid(),d:today(),i:"",p:"ig"});poPanel=false;save();homeStats();render();toast("Записано: сьогодні був допис в Instagram",false);return true;
+   case"po-no":poPanel=false;render();toast("Добре, ще не виставлено",false);return true;
+   case"po-go":poPanel=false;render();try{window.open(PO_IG,"_blank")}catch(e){}return true;
+   case"po-snd":try{localStorage.setItem("po-mute",localStorage.getItem("po-mute")==="1"?"0":"1")}catch(e){}render();return true;
    case"po-today":poLog().push({id:uid(),d:today(),i:"",p:"ig"});save();render();toast("Записано: сьогодні був допис в Instagram",false);return true}
   return false}
 
@@ -3498,7 +3519,6 @@ return {html:html,mount:mount,compute:compute,DEFAULTS:DEFAULTS};
 
 render();
 homeShow();
-setTimeout(poAskShow,700);
 if(window.FB)initCloud();
 document.addEventListener("visibilitychange",function(){if(!document.hidden)checkInbox()});
 if("serviceWorker" in navigator)window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
