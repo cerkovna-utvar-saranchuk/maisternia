@@ -434,6 +434,7 @@ details.det{margin:10px 0;padding:10px 12px;border:1px solid #3a3c2c;border-radi
 .pmph{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:0 0 10px}.pmp{position:relative;aspect-ratio:1;border:1px solid #3a3c2c;border-radius:4px;overflow:hidden;background:#161912}.pmp img{width:100%;height:100%;object-fit:cover;display:block}.pmx{position:absolute;right:4px;top:4px;width:36px;height:36px;background:rgba(0,0,0,.7)}
 
 .pm3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}.pm3 .btn{padding:0 2px;font-size:12px;letter-spacing:.02em;min-height:46px}
+.poask{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(7,7,6,.82)}.poask .pbox{width:100%;max-width:360px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);padding:22px 20px;display:flex;flex-direction:column;gap:12px}.poask h2{margin:0;font:600 20px var(--display);letter-spacing:.04em;color:var(--ink)}.poask p{margin:0;color:var(--mute);font-size:14px}
 .home{position:fixed;inset:0;z-index:50;background:#070706;overflow:hidden}.home[hidden]{display:none}body.homeon{overflow:hidden}
 .hm1,.hm2{position:absolute;inset:0;transition:opacity .3s}.hm2{opacity:0;pointer-events:none;background:#070706}.home.m .hm1{opacity:0;pointer-events:none}.home.m .hm2{opacity:1;pointer-events:auto}
 .hmi{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 16%);mask-image:linear-gradient(180deg,transparent 0,#000 16%);position:absolute;top:9%;left:50%;height:85%;aspect-ratio:941/1671;transform:translateX(-50%);background-size:100% 100%;background-repeat:no-repeat}
@@ -1641,7 +1642,7 @@ function homeStats(){
   var eur=null,best=null;try{eur=toEur(earnCalc().r.m).eur}catch(e){}
   S.orders.forEach(function(o){if(o.plan||!stActive(o))return;var n=daysLeft(o.due);if(n!==null&&(best===null||n<best))best=n});
   var ds=best===null?"—":best<0?"прострочено "+(-best)+" дн.":best===0?"сьогодні":best+" дн.";
-  el.innerHTML='<div>ЧИСТИЙ ЗАРОБІТОК ('+HM_M[new Date().getMonth()].toUpperCase()+'): <b>'+(eur===null?"—":eur.toLocaleString("uk-UA")+" €")+'</b></div><div>НАЙБЛИЖЧИЙ ТЕРМІН: <b class="or">'+ds.toUpperCase()+'</b></div><div data-act="home-go" data-k="d" style="pointer-events:auto">БОРГ ПІДРЯДНИКАМ: <b'+(dbTotal()>0?' class="or"':'')+'>'+dbM(dbTotal()).toUpperCase()+'</b></div>'}
+  el.innerHTML='<div>ЧИСТИЙ ЗАРОБІТОК ('+HM_M[new Date().getMonth()].toUpperCase()+'): <b>'+(eur===null?"—":eur.toLocaleString("uk-UA")+" €")+'</b></div><div>НАЙБЛИЖЧИЙ ТЕРМІН: <b class="or">'+ds.toUpperCase()+'</b></div><div data-act="home-go" data-k="d" style="pointer-events:auto">БОРГ ПІДРЯДНИКАМ: <b'+(dbTotal()>0?' class="or"':'')+'>'+dbM(dbTotal()).toUpperCase()+'</b></div><div data-act="home-go" data-k="z" style="pointer-events:auto">ОСТАННІЙ ДОПИС: <b'+((poDays()===null||poDays()>=2)?' class="or"':'')+'>'+poAgo(poDays()).toUpperCase()+'</b></div>'}
 function homeShow(toMenu){
   var h=document.getElementById("home");
   if(!h){h=document.createElement("div");h.id="home";h.className="home";
@@ -1654,7 +1655,7 @@ function homeShow(toMenu){
 function homeHide(){var h=document.getElementById("home");if(h)h.hidden=true;homeOn=false;document.body.classList.remove("homeon");scrollTo(0,0)}
 function homeAct(a,d){
   if(a==="home-egg"){var h=document.getElementById("home");if(h){homeTiles();homeStats();h.classList.add("m")}return true}
-  if(a==="home-go"&&(d.k==="d"||d.k==="f")){homeHide();act("tab",{tab:d.k});return true}
+  if(a==="home-go"&&(d.k==="d"||d.k==="f"||d.k==="z")){homeHide();act("tab",{tab:d.k});return true}
   if(a==="home-go"){homeHide();var b=document.querySelector('#nav [data-tab="'+d.k+'"]');if(b)b.click();return true}
   if(a==="home-open"){homeShow();return true}
   if(a==="home-back"){homeShow(true);scrollTo(0,0);return true}
@@ -2780,6 +2781,13 @@ function poHtml(){
    +(open.length?open.slice().reverse().map(poCard).join(""):'<div class="emptyst">Ідей поки немає. Записуйте сюди цікаві моменти роботи, складнощі, готові вироби.</div>')+'</section>';
   if(done.length)h+='<details class="det" style="margin-top:14px"><summary>Вже викладено ('+done.length+')</summary>'+done.map(poCard).join("")+'</details>';
   return h}
+var poAsked=false;
+function poAskHide(){var e=document.getElementById("po-ask");if(e)e.remove()}
+function poAskShow(){
+  if(poAsked)return;poAsked=true;if(poLast()===today())return;
+  var n=poDays(),el=document.createElement("div");el.id="po-ask";el.className="poask";
+  el.innerHTML='<div class="pbox"><h2>Сьогодні вже був допис?</h2><p>Останній: '+poAgo(n)+'</p><button class="btn" data-act="po-ask-yes">Так, виклав</button><button class="btn ghost" data-act="po-ask-no">Ще ні</button><button class="lnk" data-act="po-ask-open">Відкрити «Пости»</button></div>';
+  document.body.appendChild(el)}
 function poAct(a,d){
   var x=d&&d.id?findIn(poArr(),d.id):null;
   switch(a){
@@ -2787,6 +2795,9 @@ function poAct(a,d){
    case"po-done":if(x){x.done=true;x.dp=today();poLog().push({id:uid(),d:x.dp,i:x.id});save();render();toast("Позначено як викладене",false)}return true;
    case"po-undo":if(x){x.done=false;x.dp="";S.pl=poLog().filter(function(e){return e.i!==x.id});save();render()}return true;
    case"po-del":if(x){S.po=poArr().filter(function(y){return y!==x});S.pl=poLog().filter(function(e){return e.i!==x.id});save();render();toast("Ідею видалено",false)}return true;
+   case"po-ask-yes":poLog().push({id:uid(),d:today(),i:""});save();poAskHide();homeStats();if(!homeOn)render();toast("Записано: сьогодні був допис",false);return true;
+   case"po-ask-no":poAskHide();return true;
+   case"po-ask-open":poAskHide();if(homeOn)homeHide();act("tab",{tab:"z"});return true;
    case"po-today":poLog().push({id:uid(),d:today(),i:""});save();render();toast("Записано: сьогодні був допис",false);return true}
   return false}
 
@@ -3486,6 +3497,7 @@ return {html:html,mount:mount,compute:compute,DEFAULTS:DEFAULTS};
 
 render();
 homeShow();
+setTimeout(poAskShow,700);
 if(window.FB)initCloud();
 document.addEventListener("visibilitychange",function(){if(!document.hidden)checkInbox()});
 if("serviceWorker" in navigator)window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
