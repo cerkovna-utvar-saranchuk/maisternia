@@ -445,7 +445,7 @@ details.det{margin:10px 0;padding:10px 12px;border:1px solid #3a3c2c;border-radi
 .hmh{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 40px);text-align:center;font:500 12px var(--mono);letter-spacing:.3em;text-transform:uppercase;color:#D18B27;pointer-events:none;animation:hmp 2.6s ease-in-out infinite}
 @keyframes hmp{0%,100%{opacity:.35}50%{opacity:1}}@media (prefers-reduced-motion:reduce){.hmh{animation:none;opacity:.8}}
 .hmi2{position:absolute;top:0;left:0;right:0;aspect-ratio:1086/1448;background-size:100% 100%;background-repeat:no-repeat}.hmi2::after{content:"";position:absolute;left:0;right:0;bottom:0;height:24%;background:linear-gradient(180deg,rgba(7,7,6,0),#070706)}
-.hmt{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 86px);display:flex;flex-direction:column;padding-left:max(30px,env(safe-area-inset-left,0px))}
+.hmt{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 112px);display:flex;flex-direction:column;padding-left:max(30px,env(safe-area-inset-left,0px))}
 .hmb{display:flex;align-items:center;gap:12px;align-self:flex-start;min-height:46px;padding:0 14px 0 0;border:0;background:transparent;color:#E3DFC9;cursor:pointer;text-align:left;-webkit-tap-highlight-color:transparent}.hmb span{font:500 27px var(--display);letter-spacing:.03em;text-transform:uppercase;text-shadow:0 2px 10px #000,0 0 3px #000;transition:color .12s}.hmb:active span{color:#D18B27}
 .hmb em{font:600 14px var(--mono);font-style:normal;border:1px solid #D18B27;color:#E3DFC9;border-radius:3px;padding:1px 8px;background:rgba(0,0,0,.4)}.hmb em.bad{border-color:#c9544a}
 .hmf{position:absolute;left:22px;right:22px;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);border-top:1px solid #3a3c2c;padding-top:10px;font:500 11px/1.7 var(--mono);letter-spacing:.1em;color:#929785}.hmf b{color:#E3DFC9;font-weight:600}.hmf b.or{color:#D18B27}
@@ -1642,7 +1642,7 @@ function homeStats(){
   var eur=null,best=null;try{eur=toEur(earnCalc().r.m).eur}catch(e){}
   S.orders.forEach(function(o){if(o.plan||!stActive(o))return;var n=daysLeft(o.due);if(n!==null&&(best===null||n<best))best=n});
   var ds=best===null?"—":best<0?"прострочено "+(-best)+" дн.":best===0?"сьогодні":best+" дн.";
-  el.innerHTML='<div>ЧИСТИЙ ЗАРОБІТОК ('+HM_M[new Date().getMonth()].toUpperCase()+'): <b>'+(eur===null?"—":eur.toLocaleString("uk-UA")+" €")+'</b></div><div>НАЙБЛИЖЧИЙ ТЕРМІН: <b class="or">'+ds.toUpperCase()+'</b></div><div data-act="home-go" data-k="d" style="pointer-events:auto">БОРГ ПІДРЯДНИКАМ: <b'+(dbTotal()>0?' class="or"':'')+'>'+dbM(dbTotal()).toUpperCase()+'</b></div><div data-act="home-go" data-k="z" style="pointer-events:auto">ОСТАННІЙ ДОПИС: <b'+((poDays()===null||poDays()>=2)?' class="or"':'')+'>'+poAgo(poDays()).toUpperCase()+'</b></div>'}
+  el.innerHTML='<div>ЧИСТИЙ ЗАРОБІТОК ('+HM_M[new Date().getMonth()].toUpperCase()+'): <b>'+(eur===null?"—":eur.toLocaleString("uk-UA")+" €")+'</b></div><div>НАЙБЛИЖЧИЙ ТЕРМІН: <b class="or">'+ds.toUpperCase()+'</b></div><div data-act="home-go" data-k="d" style="pointer-events:auto">БОРГ ПІДРЯДНИКАМ: <b'+(dbTotal()>0?' class="or"':'')+'>'+dbM(dbTotal()).toUpperCase()+'</b></div><div data-act="home-go" data-k="z" style="pointer-events:auto">ОСТАННІЙ ДОПИС В INSTAGRAM: <b'+((poDays()===null||poDays()>=2)?' class="or"':'')+'>'+poAgo(poDays()).toUpperCase()+'</b></div>'}
 function homeShow(toMenu){
   var h=document.getElementById("home");
   if(!h){h=document.createElement("div");h.id="home";h.className="home";
@@ -2756,22 +2756,23 @@ function poArr(){return Array.isArray(S.po)?S.po:(S.po=[])}
 function poLog(){return Array.isArray(S.pl)?S.pl:(S.pl=[])}
 function poTName(k){for(var i=0;i<PO_T.length;i++)if(PO_T[i][0]===k)return PO_T[i][1];return"Інше"}
 function poDayN(s){var p=String(s||"").split("-");return p.length<3?null:Math.round(Date.UTC(+p[0],+p[1]-1,+p[2])/864e5)}
-function poLast(){var m="";poLog().forEach(function(e){if(e.d>m)m=e.d});return m}
+function poIg(e){return e.p!=="th"}
+function poLast(){var m="";poLog().forEach(function(e){if(poIg(e)&&e.d>m)m=e.d});return m}
 function poDays(){var l=poLast();if(!l)return null;var n=poDayN(today())-poDayN(l);return n<0?0:n}
 function poAgo(n){return n===null?"ще не було":(n===0?"сьогодні":(n===1?"учора":n+" "+plural(n,"день","дні","днів")+" тому"))}
 function poCnt(){return poArr().filter(function(x){return !x.done}).length}
 function poRowSub(){var n=poDays(),c=poCnt();return (n===null?"допису ще не було":"останній: "+poAgo(n))+(c?" · ідей: "+c:"")}
-function poWeek(){var t=poDayN(today()),c=0;poLog().forEach(function(e){var n=poDayN(e.d);if(n!==null&&t-n>=0&&t-n<7)c++});return c}
+function poWeek(){var t=poDayN(today()),c=0;poLog().forEach(function(e){if(!poIg(e))return;var n=poDayN(e.d);if(n!==null&&t-n>=0&&t-n<7)c++});return c}
 function poCard(x){
-  return '<div class="mcard'+(x.done?" set":"")+'"><div class="oc-top"><span class="oc-name">'+esc(x.t||"Без назви")+'</span><span class="pill '+(x.done?"ok":"mu")+'">'+(x.done?"викладено "+fmtD(x.dp):poTName(x.k))+'</span></div>'
+  return '<div class="mcard'+(x.done?" set":"")+'"><div class="oc-top"><span class="oc-name">'+esc(x.t||"Без назви")+'</span><span class="pill '+(x.done?"ok":"mu")+'">'+(x.done?"викладено "+fmtD(x.dp)+(x.pf==="th"?" · Threads":" · Instagram"):poTName(x.k))+'</span></div>'
    +(x.n?'<div class="mtask">'+esc(x.n)+'</div>':"")
-   +'<div class="ef" style="margin-top:8px">'+(x.done?'<button class="lnk" data-act="po-undo" data-id="'+x.id+'">Повернути в ідеї</button>':'<button class="btn" data-act="po-done" data-id="'+x.id+'">Викладено</button>')+'<button class="lnk bad" data-act="po-del" data-id="'+x.id+'">Видалити</button></div></div>'}
+   +'<div class="ef" style="margin-top:8px">'+(x.done?'<button class="lnk" data-act="po-undo" data-id="'+x.id+'">Повернути в ідеї</button>':'<button class="btn" data-act="po-done" data-p="ig" data-id="'+x.id+'">Викладено в Instagram</button><button class="btn ghost" data-act="po-done" data-p="th" data-id="'+x.id+'">Викладено в Threads</button>')+'<button class="lnk bad" data-act="po-del" data-id="'+x.id+'">Видалити</button></div></div>'}
 function poHtml(){
   var n=poDays(),cls=n===null?"mu":(n<=1?"ok":(n===2?"warn":"bad")),l=poArr();
   var open=l.filter(function(x){return !x.done}),done=l.filter(function(x){return x.done}).sort(function(a,b){return String(b.dp).localeCompare(String(a.dp))});
-  var h=head("Пости","ідеї для Threads та Instagram","")
-   +'<div class="mtile" style="margin:12px 0"><span class="rl">Останній допис</span><span class="mq"><span class="lv '+cls+'">'+poAgo(n)+'</span></span><span class="rl" style="margin-top:6px">за 7 днів: '+poWeek()+'</span></div>'
-   +'<button class="btn full" data-act="po-today">Сьогодні виклав допис</button>'
+  var h=head("Пости","ідеї для постів, лічильник для Instagram","")
+   +'<div class="mtile" style="margin:12px 0"><span class="rl">Останній допис в Instagram</span><span class="mq"><span class="lv '+cls+'">'+poAgo(n)+'</span></span><span class="rl" style="margin-top:6px">за 7 днів: '+poWeek()+'</span></div>'
+   +'<button class="btn full" data-act="po-today">Сьогодні виклав в Instagram</button>'
    +'<section class="sec"><div class="sh"><h2>Нова ідея</h2><span class="hint">запишіть, поки не забули</span></div><div class="ef">'
    +'<input id="po-nt" class="full" placeholder="Про що пост (наприклад: дрібний німб для Спасителя)">'
    +'<select id="po-nk">'+PO_T.map(function(t){return '<option value="'+t[0]+'">'+t[1]+'</option>'}).join("")+'</select>'
@@ -2786,19 +2787,19 @@ function poAskHide(){var e=document.getElementById("po-ask");if(e)e.remove()}
 function poAskShow(){
   if(poAsked)return;poAsked=true;if(poLast()===today())return;
   var n=poDays(),el=document.createElement("div");el.id="po-ask";el.className="poask";
-  el.innerHTML='<div class="pbox"><h2>Сьогодні вже був допис?</h2><p>Останній: '+poAgo(n)+'</p><button class="btn" data-act="po-ask-yes">Так, виклав</button><button class="btn ghost" data-act="po-ask-no">Ще ні</button><button class="lnk" data-act="po-ask-open">Відкрити «Пости»</button></div>';
+  el.innerHTML='<div class="pbox"><h2>Сьогодні вже був допис в Instagram?</h2><p>Останній: '+poAgo(n)+'</p><button class="btn" data-act="po-ask-yes">Так, виклав</button><button class="btn ghost" data-act="po-ask-no">Ще ні</button><button class="lnk" data-act="po-ask-open">Відкрити «Пости»</button></div>';
   document.body.appendChild(el)}
 function poAct(a,d){
   var x=d&&d.id?findIn(poArr(),d.id):null;
   switch(a){
    case"po-add":var t=val("po-nt").trim();if(!t){foc("po-nt");return true}poArr().push({id:uid(),t:t,k:val("po-nk")||"other",n:val("po-nn").trim(),done:false,ts:Date.now()});save();render();toast("Ідею додано",false);return true;
-   case"po-done":if(x){x.done=true;x.dp=today();poLog().push({id:uid(),d:x.dp,i:x.id});save();render();toast("Позначено як викладене",false)}return true;
+   case"po-done":if(x){var pf=d.p==="th"?"th":"ig";x.done=true;x.dp=today();x.pf=pf;poLog().push({id:uid(),d:x.dp,i:x.id,p:pf});save();render();toast("Позначено як викладене",false)}return true;
    case"po-undo":if(x){x.done=false;x.dp="";S.pl=poLog().filter(function(e){return e.i!==x.id});save();render()}return true;
    case"po-del":if(x){S.po=poArr().filter(function(y){return y!==x});S.pl=poLog().filter(function(e){return e.i!==x.id});save();render();toast("Ідею видалено",false)}return true;
-   case"po-ask-yes":poLog().push({id:uid(),d:today(),i:""});save();poAskHide();homeStats();if(!homeOn)render();toast("Записано: сьогодні був допис",false);return true;
+   case"po-ask-yes":poLog().push({id:uid(),d:today(),i:"",p:"ig"});save();poAskHide();homeStats();if(!homeOn)render();toast("Записано: сьогодні був допис в Instagram",false);return true;
    case"po-ask-no":poAskHide();return true;
    case"po-ask-open":poAskHide();if(homeOn)homeHide();act("tab",{tab:"z"});return true;
-   case"po-today":poLog().push({id:uid(),d:today(),i:""});save();render();toast("Записано: сьогодні був допис",false);return true}
+   case"po-today":poLog().push({id:uid(),d:today(),i:"",p:"ig"});save();render();toast("Записано: сьогодні був допис в Instagram",false);return true}
   return false}
 
 /* пошук по всьому застосунку */
