@@ -909,7 +909,7 @@ function clientSection(o){
    +'<label class="fld"><span>Валюта</span><select data-f="cur">'+CURS.map(function(c){return '<option'+((o.cur||"₴")===c?" selected":"")+'>'+c+'</option>'}).join("")+'</select></label>'
    +'<div class="cl2"><label class="fld"><span>Витрати (план)</span><input data-f="cost" inputmode="decimal" value="'+esc(o.cost)+'" placeholder="0"></label>'
    +'<label class="fld"><span>Валюта витрат</span><select data-f="ccur">'+CURS.map(function(c){return '<option'+(ccurOf(o)===c?" selected":"")+'>'+c+'</option>'}).join("")+'</select></label></div>'
-   +'<div class="cl2"><label class="fld"><span>Дата завершення</span><input data-f="doneAt" type="date" value="'+esc(o.doneAt)+'"></label></div>'
+   +(sumShow(o)?'<div class="cl2"><label class="fld"><span>Дата завершення</span><input data-f="doneAt" type="date" value="'+esc(o.doneAt)+'"></label></div>':"")
    +'<div class="cl2"><label class="fld"><span>Ціна (факт)</span><input data-f="fprice" inputmode="decimal" value="'+esc(o.fprice)+'" placeholder="якщо змінилась"></label>'
    +'<label class="fld"><span>Інші витрати (факт)</span><input data-f="fcost" inputmode="decimal" value="'+esc(o.fcost)+'" placeholder="камені, інше"></label></div>'
    +'<div id="exl">'+expHtml(o)+'</div>'
